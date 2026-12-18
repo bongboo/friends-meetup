@@ -398,7 +398,7 @@
         blockedBy.forEach(name => {
           const badge = document.createElement("span");
           badge.className = "badge";
-          badge.textContent = `${name} 불가`;
+          badge.textContent = `${name}`;
           badge.style.backgroundColor = getUserColor(name, false);
           badges.appendChild(badge);
         });
@@ -516,7 +516,7 @@
           itemData.blockedBy.forEach(name => {
             const badge = document.createElement("span");
             badge.className = "badge";
-            badge.textContent = `${name} 불가`;
+            badge.textContent = `${name}`;
             badge.style.backgroundColor = getUserColor(name, false);
             badges.appendChild(badge);
           });
