@@ -200,7 +200,7 @@
           <button class="btn-ghost" id="next-month">다음 달 ▶</button>
         </div>
         <p class="helper-note">
-          안 되는 날을 누르면 이름 뱃지가 표시됩니다. <strong>3명 전원 접속</strong> 시 불참 0명인 날이 초록색 <strong>전원 가능</strong>으로 표시됩니다.
+          안 되는 날을 누르면 이름 뱃지가 표시됩니다. <strong>3명 전원 접속</strong> 시 불참 0명인 날이 초록색 <strong>가능</strong>으로 표시됩니다.
         </p>
         <div class="calendar-grid">
           <div class="weekday sun">일</div>
@@ -382,7 +382,7 @@
         if (isAllAvailable) {
           const tag = document.createElement("span");
           tag.className = "all-tag";
-          tag.textContent = "전원 가능";
+          tag.textContent = "가능";
           top.appendChild(tag);
         }
         cell.appendChild(top);
