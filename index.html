@@ -173,7 +173,7 @@
   <div class="container">
     <div id="entry-screen" class="card">
       <h1>📅 우리 약속 언제 잡아?</h1>
-      <p>이름을 입력하고 들어가서<br><strong>안 되는 날짜</strong>만 눌러주세요! (모임 3명 기준)</p>
+      <p>이름을 입력하고 들어가서<br><strong>안 되는 날짜</strong>만 눌러주세요! </p>
       <div class="input-group">
         <input type="text" id="name-input" placeholder="예: 가희, 소은" maxlength="10" />
         <button class="btn-primary" id="start-btn">시작하기</button>
@@ -501,7 +501,7 @@
           itemData.blockedBy.forEach(name => {
             const badge = document.createElement("span");
             badge.className = "badge";
-            badge.textContent = `${name} 불가`;
+            badge.textContent = `${name}`;
             badge.style.backgroundColor = getUserColor(name, false);
             badges.appendChild(badge);
           });
