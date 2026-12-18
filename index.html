@@ -173,7 +173,7 @@
   <div class="container">
     <div id="entry-screen" class="card">
       <h1>📅 우리 약속 언제 잡아?</h1>
-      <p>이름을 입력하고 들어가서<br><strong>안 되는 날짜</strong>만 눌러주세요! </p>
+      <p>이름을 입력하고 들어가서<br><strong>안 되는 날짜</strong>만 눌러주세요! (모임 3명 기준)</p>
       <div class="input-group">
         <input type="text" id="name-input" placeholder="예: 가희, 소은" maxlength="10" />
         <button class="btn-primary" id="start-btn">시작하기</button>
@@ -200,7 +200,7 @@
           <button class="btn-ghost" id="next-month">다음 달 ▶</button>
         </div>
         <p class="helper-note">
-          안 되는 날을 누르면 이름 뱃지가 표시됩니다. <strong>3명 전원 접속</strong> 시 불참 0명인 날이 초록색 <strong>가능</strong>으로 표시됩니다.
+          안 되는 날을 누르면 이름 뱃지가 표시됩니다. <strong>12월 19일 이후</strong> 날짜 중 3명 전원 접속 시 불참 0명인 날이 초록색 <strong>가능</strong>으로 표시됩니다.
         </p>
         <div class="calendar-grid">
           <div class="weekday sun">일</div>
@@ -242,6 +242,7 @@
     };
 
     const GROUP_SIZE = 3;
+    const MIN_AVAILABLE_DATE = "2026-12-19";
     const ROOM_ID = "friends-meetup-room-unavailable-3";
     const PALETTE = [
       "#ef4444", "#3b82f6", "#10b981", "#f59e0b", "#8b5cf6",
@@ -320,6 +321,10 @@
       return `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
     }
 
+    function isEligibleDate(dateKey) {
+      return dateKey >= MIN_AVAILABLE_DATE;
+    }
+
     async function toggleBlockedDate(dateKey) {
       if (!currentUser) return;
       const list = [...(state.dates[dateKey] || [])];
@@ -361,7 +366,8 @@
         const dateKey = formatDateKey(year, month, day);
         const dow = new Date(year, month, day).getDay();
         const blockedBy = state.dates[dateKey] || [];
-        const isAllAvailable = joinedCount >= GROUP_SIZE && blockedBy.length === 0;
+        const eligible = isEligibleDate(dateKey);
+        const isAllAvailable = eligible && joinedCount >= GROUP_SIZE && blockedBy.length === 0;
         const isMeBlocked = Boolean(currentUser && blockedBy.includes(currentUser));
 
         const cell = document.createElement("div");
@@ -392,7 +398,7 @@
         blockedBy.forEach(name => {
           const badge = document.createElement("span");
           badge.className = "badge";
-          badge.textContent = `${name}`;
+          badge.textContent = `${name} 불가`;
           badge.style.backgroundColor = getUserColor(name, false);
           badges.appendChild(badge);
         });
@@ -445,12 +451,14 @@
       const candidates = [];
       for (let day = 1; day <= lastDate; day++) {
         const dateKey = formatDateKey(year, month, day);
+        const eligible = isEligibleDate(dateKey);
         const blockedBy = (state.dates[dateKey] || []).filter(n => names.includes(n));
         const availableCount = joinedCount - blockedBy.length;
-        const isAllAvailable = joinedCount >= GROUP_SIZE && blockedBy.length === 0;
+        const isAllAvailable = eligible && joinedCount >= GROUP_SIZE && blockedBy.length === 0;
         candidates.push({
           day,
           dateKey,
+          eligible,
           dow: dayNames[new Date(year, month, day).getDay()],
           blockedBy,
           availableCount,
@@ -460,6 +468,7 @@
 
       candidates.sort((a, b) => {
         if (a.isAllAvailable !== b.isAllAvailable) return a.isAllAvailable ? -1 : 1;
+        if (a.eligible !== b.eligible) return a.eligible ? -1 : 1;
         if (b.availableCount !== a.availableCount) return b.availableCount - a.availableCount;
         return a.day - b.day;
       });
@@ -470,11 +479,11 @@
       const summary = document.createElement("div");
       summary.className = "helper-note";
       if (joinedCount < GROUP_SIZE) {
-        summary.textContent = `현재 ${joinedCount}/${GROUP_SIZE}명 접속했습니다. 3명이 다 들어오면 전원 가능 날짜가 확정됩니다.`;
+        summary.textContent = `현재 ${joinedCount}/${GROUP_SIZE}명 접속했습니다. 12월 19일 이후 날짜 중 3명이 다 들어오면 가능 날짜가 확정됩니다.`;
       } else if (allAvailableDates.length > 0) {
-        summary.textContent = `이번 달 3명 전원 가능 날짜: ${allAvailableDates.map(c => `${c.day}일`).join(", ")}`;
+        summary.textContent = `가능 날짜(3명 전원): ${allAvailableDates.map(c => `${c.day}일`).join(", ")}`;
       } else {
-        summary.textContent = "이번 달 3명 전원 가능 날짜는 없고, 아래는 가능 인원이 많은 순입니다.";
+        summary.textContent = "12월 19일 이후 전원 가능 날짜는 없고, 아래는 가능 인원이 많은 순입니다.";
       }
       list.appendChild(summary);
 
@@ -485,23 +494,29 @@
         const dateEl = document.createElement("span");
         dateEl.className = "best-date";
         const statusLabel = itemData.isAllAvailable
-          ? `3/3명 전원 가능`
+          ? `3/3명 가능`
           : `${itemData.availableCount}/${joinedCount}명 가능 (불참 ${itemData.blockedBy.length}명)`;
         dateEl.textContent = `${month + 1}월 ${itemData.day}일 (${itemData.dow}) · ${statusLabel}`;
 
         const badges = document.createElement("div");
         badges.className = "badges";
-        if (itemData.blockedBy.length === 0) {
+        if (itemData.blockedBy.length === 0 && itemData.eligible) {
           const okBadge = document.createElement("span");
           okBadge.className = "badge";
           okBadge.style.backgroundColor = "#059669";
-          okBadge.textContent = "불참 없음";
+          okBadge.textContent = "가능";
           badges.appendChild(okBadge);
+        } else if (itemData.blockedBy.length === 0) {
+          const mutedBadge = document.createElement("span");
+          mutedBadge.className = "badge";
+          mutedBadge.style.backgroundColor = "#6b7280";
+          mutedBadge.textContent = "기준일 이전";
+          badges.appendChild(mutedBadge);
         } else {
           itemData.blockedBy.forEach(name => {
             const badge = document.createElement("span");
             badge.className = "badge";
-            badge.textContent = `${name}`;
+            badge.textContent = `${name} 불가`;
             badge.style.backgroundColor = getUserColor(name, false);
             badges.appendChild(badge);
           });
