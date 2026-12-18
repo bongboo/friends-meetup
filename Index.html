@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>우리 약속 잡기 캘린더 (실시간)</title>
+  <style>
+    :root {
+      --bg: #f5f7fb;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --primary: #4f46e5;
+      --primary-hover: #4338ca;
+      --sun: #ef4444;
+      --sat: #3b82f6;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.4;
+      padding: 16px;
+    }
+    .container { max-width: 900px; margin: 0 auto; }
+    .card {
+      background: var(--card);
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
+      margin-bottom: 16px;
+    }
+    #entry-screen {
+      max-width: 420px;
+      margin: 80px auto;
+      text-align: center;
+      padding: 32px 24px;
+    }
+    #entry-screen h1 { font-size: 1.5rem; margin-bottom: 8px; }
+    #entry-screen p { color: var(--muted); font-size: 0.95rem; margin-bottom: 24px; }
+    .input-group { display: flex; gap: 8px; }
+    input[type="text"] {
+      flex: 1;
+      padding: 12px 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 1rem;
+      outline: none;
+    }
+    input[type="text"]:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.15);
+    }
+    button {
+      border: none;
+      border-radius: 10px;
+      padding: 12px 18px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-ghost { background: #f3f4f6; color: var(--text); padding: 8px 12px; font-size: 0.85rem; }
+    .top-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    .current-user { display: flex; align-items: center; gap: 8px; font-size: 1rem; font-weight: 700; }
+    .user-dot { width: 14px; height: 14px; border-radius: 50%; display: inline-block; }
+    .status-text { font-size: 0.82rem; color: var(--muted); }
+    .month-nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+    .month-nav h2 { font-size: 1.25rem; }
+    .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+    .weekday { text-align: center; font-size: 0.82rem; font-weight: 700; color: var(--muted); padding-bottom: 6px; }
+    .weekday.sun { color: var(--sun); }
+    .weekday.sat { color: var(--sat); }
+    .day-cell {
+      min-height: 82px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 6px;
+      background: #fff;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .day-cell:hover { border-color: var(--primary); background: #f8faff; }
+    .day-cell.empty { background: transparent; border-color: transparent; cursor: default; }
+    .day-cell.is-me-selected { border: 2px solid var(--primary); background: #eef2ff; }
+    .day-num { font-size: 0.85rem; font-weight: 600; }
+    .day-cell.sun .day-num { color: var(--sun); }
+    .day-cell.sat .day-num { color: var(--sat); }
+    .badges { display: flex; flex-wrap: wrap; gap: 3px; }
+    .badge {
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: #fff;
+      padding: 2px 6px;
+      border-radius: 999px;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .section-title { font-size: 1rem; font-weight: 700; margin-bottom: 10px; }
+    .legend { display: flex; flex-wrap: wrap; gap: 8px; }
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: #f3f4f6;
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+    .best-list { display: flex; flex-direction: column; gap: 8px; }
+    .best-item {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: #f9fafb;
+      border: 1px solid var(--border);
+      font-size: 0.9rem;
+    }
+    .best-date { font-weight: 700; }
+    .hidden { display: none !important; }
+    @media (max-width: 600px) {
+      body { padding: 10px; }
+      .card { padding: 14px; }
+      .day-cell { min-height: 68px; padding: 4px; }
+      .badge { font-size: 0.65rem; padding: 1px 4px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div id="entry-screen" class="card">
+      <h1>📅 우리 약속 언제 잡아?</h1>
+      <p>이름을 입력하고 들어가서<br>가능한 날짜를 눌러주세요!</p>
+      <div class="input-group">
+        <input type="text" id="name-input" placeholder="예: 민수, 지영" maxlength="10" />
+        <button class="btn-primary" id="start-btn">시작하기</button>
+      </div>
+    </div>
+
+    <div id="app-screen" class="hidden">
+      <div class="card top-bar">
+        <div class="current-user">
+          <span class="user-dot" id="current-user-dot"></span>
+          <span><span id="current-user-name"></span>님 선택 중</span>
+          <span class="status-text" id="sync-status">연결 중...</span>
+        </div>
+        <div style="display:flex; gap:8px;">
+          <button class="btn-ghost" id="copy-link-btn">링크 복사</button>
+          <button class="btn-ghost" id="switch-user-btn">다른 사람으로 변경</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="month-nav">
+          <button class="btn-ghost" id="prev-month">◀ 이전 달</button>
+          <h2 id="month-title"></h2>
+          <button class="btn-ghost" id="next-month">다음 달 ▶</button>
+        </div>
+        <div class="calendar-grid">
+          <div class="weekday sun">일</div>
+          <div class="weekday">월</div>
+          <div class="weekday">화</div>
+          <div class="weekday">수</div>
+          <div class="weekday">목</div>
+          <div class="weekday">금</div>
+          <div class="weekday sat">토</div>
+        </div>
+        <div class="calendar-grid" id="calendar-days"></div>
+      </div>
+
+      <div class="card">
+        <div class="section-title">참여 중인 친구들</div>
+        <div class="legend" id="legend"></div>
+      </div>
+
+      <div class="card">
+        <div class="section-title">가장 많이 되는 날짜 TOP 5</div>
+        <div class="best-list" id="best-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-app.js";
+    import {
+      getFirestore, doc, setDoc, onSnapshot
+    } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-firestore.js";
+
+    const FIREBASE_CONFIG = {
+      apiKey: "AIzaSyDEwkIzxQAqi2wiAmOgcx28iYBwHXh6bsQ",
+      authDomain: "friends-meetup-f40b0.firebaseapp.com",
+      projectId: "friends-meetup-f40b0",
+      storageBucket: "friends-meetup-f40b0.firebasestorage.app",
+      messagingSenderId: "1031380240104",
+      appId: "1:1031380240104:web:cd8313f595054d4871eb5d"
+    };
+
+    const ROOM_ID = "friends-meetup-room-1";
+    const PALETTE = [
+      "#ef4444", "#3b82f6", "#10b981", "#f59e0b", "#8b5cf6",
+      "#ec4899", "#06b6d4", "#f97316", "#6366f1", "#14b8a6"
+    ];
+
+    const app = initializeApp(FIREBASE_CONFIG);
+    const db = getFirestore(app);
+    const roomRef = doc(db, "rooms", ROOM_ID);
+
+    let state = { users: {}, dates: {} };
+    let currentUser = null;
+    let viewDate = new Date();
+    viewDate.setDate(1);
+
+    function setStatus(text) {
+      document.getElementById("sync-status").textContent = text;
+    }
+
+    async function saveRemote() {
+      setStatus("저장 중...");
+      try {
+        await setDoc(roomRef, state, { merge: true });
+        setStatus("실시간 동기화됨");
+      } catch (err) {
+        setStatus("저장 오류 (규칙·설정 확인)");
+        console.error(err);
+      }
+    }
+
+    function subscribeRoom() {
+      onSnapshot(roomRef, (snap) => {
+        if (snap.exists()) {
+          const data = snap.data();
+          state = {
+            users: data.users || {},
+            dates: data.dates || {}
+          };
+        }
+        if (currentUser) {
+          document.getElementById("current-user-dot").style.backgroundColor = getUserColor(currentUser, false);
+        }
+        setStatus("실시간 동기화됨");
+        renderAll();
+      }, (err) => {
+        setStatus("연결 실패");
+        console.error(err);
+      });
+    }
+
+    function getUserColor(name, persist = true) {
+      if (state.users[name]) return state.users[name];
+      const used = new Set(Object.values(state.users));
+      const color = PALETTE.find(c => !used.has(c)) || PALETTE[Object.keys(state.users).length % PALETTE.length];
+      if (persist) {
+        state.users[name] = color;
+      }
+      return color;
+    }
+
+    async function enterApp(name) {
+      const trimmed = name.trim();
+      if (!trimmed) return alert("이름을 입력해주세요!");
+      currentUser = trimmed;
+      const existed = Boolean(state.users[currentUser]);
+      const color = getUserColor(currentUser, true);
+      document.getElementById("entry-screen").classList.add("hidden");
+      document.getElementById("app-screen").classList.remove("hidden");
+      document.getElementById("current-user-name").textContent = currentUser;
+      document.getElementById("current-user-dot").style.backgroundColor = color;
+      renderAll();
+      if (!existed) await saveRemote();
+    }
+
+    function formatDateKey(y, m, d) {
+      return `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+    }
+
+    async function toggleDate(dateKey) {
+      if (!currentUser) return;
+      const list = [...(state.dates[dateKey] || [])];
+      const idx = list.indexOf(currentUser);
+      if (idx >= 0) list.splice(idx, 1);
+      else list.push(currentUser);
+
+      const nextDates = { ...state.dates };
+      if (list.length === 0) delete nextDates[dateKey];
+      else nextDates[dateKey] = list;
+      state.dates = nextDates;
+
+      renderAll();
+      await saveRemote();
+    }
+
+    function renderCalendar() {
+      const year = viewDate.getFullYear();
+      const month = viewDate.getMonth();
+      document.getElementById("month-title").textContent = `${year}년 ${month + 1}월`;
+      const container = document.getElementById("calendar-days");
+      container.innerHTML = "";
+
+      const firstDay = new Date(year, month, 1).getDay();
+      const lastDate = new Date(year, month + 1, 0).getDate();
+
+      for (let i = 0; i < firstDay; i++) {
+        const empty = document.createElement("div");
+        empty.className = "day-cell empty";
+        container.appendChild(empty);
+      }
+
+      for (let day = 1; day <= lastDate; day++) {
+        const dateKey = formatDateKey(year, month, day);
+        const dow = new Date(year, month, day).getDay();
+        const attendees = state.dates[dateKey] || [];
+        const cell = document.createElement("div");
+        cell.className = "day-cell";
+        if (dow === 0) cell.classList.add("sun");
+        if (dow === 6) cell.classList.add("sat");
+        if (attendees.includes(currentUser)) cell.classList.add("is-me-selected");
+
+        const num = document.createElement("div");
+        num.className = "day-num";
+        num.textContent = day;
+        cell.appendChild(num);
+
+        const badges = document.createElement("div");
+        badges.className = "badges";
+        attendees.forEach(name => {
+          const badge = document.createElement("span");
+          badge.className = "badge";
+          badge.textContent = name;
+          badge.style.backgroundColor = getUserColor(name, false);
+          badges.appendChild(badge);
+        });
+        cell.appendChild(badges);
+        cell.addEventListener("click", () => toggleDate(dateKey));
+        container.appendChild(cell);
+      }
+    }
+
+    function renderLegend() {
+      const legend = document.getElementById("legend");
+      legend.innerHTML = "";
+      const names = Object.keys(state.users);
+      if (!names.length) {
+        legend.innerHTML = "<span style='color:#6b7280;font-size:0.9rem;'>아직 참여자가 없습니다.</span>";
+        return;
+      }
+      names.forEach(name => {
+        const item = document.createElement("div");
+        item.className = "legend-item";
+        const dot = document.createElement("span");
+        dot.className = "user-dot";
+        dot.style.backgroundColor = state.users[name];
+        const label = document.createElement("span");
+        label.textContent = name;
+        item.append(dot, label);
+        legend.appendChild(item);
+      });
+    }
+
+    function renderBestDates() {
+      const list = document.getElementById("best-list");
+      list.innerHTML = "";
+      const entries = Object.entries(state.dates)
+        .filter(([, users]) => users.length > 0)
+        .sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]))
+        .slice(0, 5);
+
+      if (!entries.length) {
+        list.innerHTML = "<span style='color:#6b7280;font-size:0.9rem;'>캘린더에서 날짜를 눌러보세요!</span>";
+        return;
+      }
+
+      const dayNames = ["일", "월", "화", "수", "목", "금", "토"];
+      entries.forEach(([dateKey, users]) => {
+        const [y, m, d] = dateKey.split("-").map(Number);
+        const dow = dayNames[new Date(y, m - 1, d).getDay()];
+        const item = document.createElement("div");
+        item.className = "best-item";
+        const dateEl = document.createElement("span");
+        dateEl.className = "best-date";
+        dateEl.textContent = `${m}월 ${d}일 (${dow}) · ${users.length}명`;
+        const badges = document.createElement("div");
+        badges.className = "badges";
+        users.forEach(name => {
+          const badge = document.createElement("span");
+          badge.className = "badge";
+          badge.textContent = name;
+          badge.style.backgroundColor = getUserColor(name, false);
+          badges.appendChild(badge);
+        });
+        item.append(dateEl, badges);
+        list.appendChild(item);
+      });
+    }
+
+    function renderAll() {
+      renderCalendar();
+      renderLegend();
+      renderBestDates();
+    }
+
+    document.getElementById("start-btn").addEventListener("click", () => enterApp(document.getElementById("name-input").value));
+    document.getElementById("name-input").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") enterApp(e.target.value);
+    });
+    document.getElementById("switch-user-btn").addEventListener("click", () => {
+      document.getElementById("app-screen").classList.add("hidden");
+      document.getElementById("entry-screen").classList.remove("hidden");
+      document.getElementById("name-input").value = "";
+      currentUser = null;
+    });
+    document.getElementById("copy-link-btn").addEventListener("click", async () => {
+      await navigator.clipboard.writeText(location.href);
+      alert("링크가 복사되었습니다! 카톡방에 붙여넣어 보세요.");
+    });
+    document.getElementById("prev-month").addEventListener("click", () => {
+      viewDate.setMonth(viewDate.getMonth() - 1);
+      renderCalendar();
+    });
+    document.getElementById("next-month").addEventListener("click", () => {
+      viewDate.setMonth(viewDate.getMonth() + 1);
+      renderCalendar();
+    });
+
+    subscribeRoom();
+  </script>
+</body>
+</html>
